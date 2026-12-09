@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Scanner Fachtagung</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff;
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; overflow: hidden; }
+  #leiste { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: flex; gap: 8px; padding: 10px;
+    background: rgba(0,0,0,.75); align-items: center; }
+  .modus { flex: 1; padding: 14px 6px; font-size: 20px; font-weight: 700; border: 3px solid #666; border-radius: 12px;
+    background: #222; color: #bbb; }
+  .modus.aktiv[data-modus="Einlass"] { background: #1565C0; border-color: #90CAF9; color: #fff; }
+  .modus.aktiv[data-modus="Essen"] { background: #E65100; border-color: #FFCC80; color: #fff; }
+  #video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #rahmen { position: fixed; left: 50%; top: 52%; width: 62vmin; height: 62vmin; transform: translate(-50%, -50%);
+    border: 4px solid rgba(255,255,255,.85); border-radius: 18px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); z-index: 2; }
+  #fuss { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 10px; background: rgba(0,0,0,.75);
+    display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  #fuss input { flex: 1; min-width: 0; font-size: 18px; padding: 10px; border-radius: 8px; border: 1px solid #666;
+    background: #111; color: #fff; }
+  #fuss button { font-size: 18px; padding: 10px 14px; border-radius: 8px; border: 0; background: #444; color: #fff; }
+  #info { position: fixed; left: 0; right: 0; bottom: 64px; z-index: 4; text-align: center; font-size: 14px;
+    color: #ddd; text-shadow: 0 1px 2px #000; }
+  #start, #ergebnis, #sperre { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  #start { background: #111; gap: 18px; }
+  #start button { font-size: 26px; padding: 22px 34px; border-radius: 16px; border: 0; background: #2E7D32; color: #fff;
+    font-weight: 700; }
+  #start label { font-size: 16px; color: #ccc; }
+  #start input { font-size: 18px; padding: 8px; border-radius: 8px; border: 1px solid #555; background: #222;
+    color: #fff; text-align: center; width: 220px; }
+  #ergebnis { display: none; }
+  #ergebnis.ok { display: flex; background: #1B873F; }
+  #ergebnis.fehler { display: flex; background: #C62828; }
+  #ergebnis.pruefen { display: flex; background: rgba(13, 71, 161, .92); }
+  #symbol { font-size: 120px; line-height: 1; font-weight: 900; }
+  #titel { font-size: 38px; font-weight: 800; margin-top: 8px; }
+  #name { font-size: 30px; font-weight: 700; margin-top: 18px; }
+  #details { font-size: 20px; margin-top: 8px; opacity: .95; }
+  #essen { font-size: 34px; font-weight: 800; margin-top: 16px; padding: 8px 18px; border-radius: 12px;
+    background: rgba(0,0,0,.25); display: none; }
+  #grund { font-size: 24px; margin-top: 16px; font-weight: 600; max-width: 640px; }
+  #hinweise { font-size: 18px; margin-top: 16px; padding: 10px 14px; border-radius: 10px; background: #FFF59D;
+    color: #000; max-width: 640px; display: none; white-space: pre-wrap; text-align: left; }
+  #weiter { position: absolute; bottom: 18px; left: 0; right: 0; font-size: 15px; opacity: .8; }
+  #test { position: fixed; top: 74px; left: 0; right: 0; z-index: 4; text-align: center; font-size: 14px;
+    background: #F9A825; color: #000; font-weight: 700; padding: 4px; display: none; }
+  #sperre { background: #333; display: none; font-size: 22px; }
+</style>
+</head>
+<body>
+<video id="video" playsinline muted autoplay></video>
+<div id="rahmen"></div>
+
+<div id="leiste">
+  <button class="modus" data-modus="Einlass">Einlass</button>
+  <button class="modus" data-modus="Essen">Essen</button>
+</div>
+<div id="test">TESTBETRIEB: heute ist kein Tagungstag, der gebuchte Tag wird nicht geprüft</div>
+<div id="info">Kamera startet ...</div>
+
+<div id="fuss">
+  <input id="eingabe" placeholder="Ticketnr. tippen, z.B. T-0012" autocomplete="off" autocapitalize="characters">
+  <button id="senden">Prüfen</button>
+</div>
+
+<div id="start">
+  <div style="font-size:28px;font-weight:800">Ticket-Scanner<br>Fachtagung Technische Rettung</div>
+  <label>Name dieses Geräts (erscheint im Protokoll)<br><input id="geraet" maxlength="30"></label>
+  <button id="los">Kamera starten</button>
+  <div id="startinfo" style="font-size:15px;color:#aaa;max-width:420px">Beim ersten Start fragt das Handy nach der Kamera. Bitte erlauben.</div>
+</div>
+
+<div id="ergebnis">
+  <div id="symbol"></div>
+  <div id="titel"></div>
+  <div id="name"></div>
+  <div id="details"></div>
+  <div id="essen"></div>
+  <div id="grund"></div>
+  <div id="hinweise"></div>
+  <div id="weiter">Tippen zum Weiterscannen</div>
+</div>
+
+<div id="sperre">Dieser Link ist ungültig.<br>Bitte den Scanner-Link der Orga verwenden.</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+const START = (function () {
+  const p = new URLSearchParams(location.search);
+  const m = String(p.get("modus") || "").toLowerCase();
+  return { schluessel: p.get("k") || "", modus: m === "essen" ? "Essen" : m === "einlass" ? "Einlass" : "",
+    api: "https://script.google.com/macros/s/AKfycbyjeUgpYnVkYvBYXjC_zO72Dtv_KMWIHputMVBdbr497KdDf4qyNuD7fRSvWpTokVKx/exec", linkOk: !!p.get("k"), statisch: true };
+})();
+const $ = function (id) { return document.getElementById(id); };
+const ANZEIGE_OK_MS = 2000, ANZEIGE_FEHLER_MS = 4500, TIMEOUT_MS = 5000, GLEICH_IGNORIEREN_MS = 3000;
+
+let modus = START.modus || localStorage.getItem('scanModus') || 'Einlass';
+let geraet = localStorage.getItem('scanGeraet') || ('Gerät ' + Math.floor(10 + Math.random() * 90));
+let pausiert = true, anfrage = 0, ausblenden = null, letzterText = '', letzteZeit = 0;
+let detector = null, canvas = null, ctx = null, audio = null, wakeLock = null;
+
+if (!START.linkOk) $('sperre').style.display = 'flex';
+if (!START.api) { $('sperre').textContent = 'Seite nicht eingerichtet (Adresse des Skripts fehlt).'; $('sperre').style.display = 'flex'; }
+
+// ---------- Modus ----------
+function setzeModus(m) {
+  modus = m;
+  localStorage.setItem('scanModus', m);
+  document.querySelectorAll('.modus').forEach(function (b) { b.classList.toggle('aktiv', b.dataset.modus === m); });
+}
+document.querySelectorAll('.modus').forEach(function (b) {
+  b.addEventListener('click', function () { setzeModus(b.dataset.modus); });
+});
+setzeModus(modus);
+$('geraet').value = geraet;
+
+// ---------- Server ----------
+function server(fn, args) {
+  if (window.google && google.script && google.script.run) {
+    return new Promise(function (ok, fehler) {
+      google.script.run.withSuccessHandler(ok).withFailureHandler(fehler)[fn].apply(null, args);
+    });
+  }
+  // Rückweg, falls die Seite außerhalb von Apps Script liegt: JSON über doGet
+  const p = fn === 'scan'
+    ? { aktion: 'scan', qr: args[0], modus: args[1], geraet: args[2], k: args[3] }
+    : { aktion: 'ping', k: args[0] };
+  return fetch(START.api + '?' + new URLSearchParams(p)).then(function (r) { return r.json(); });
+}
+function warmhalten() {
+  server('ping', [START.schluessel]).then(function (r) {
+    if (r && r.ok === false) $('sperre').style.display = 'flex'; // falscher Schlüssel (eigenständige Seite prüft erst hier)
+  }).catch(function () {});
+}
+
+// ---------- Ton, Vibration, Bildschirm an ----------
+function ton(folge) {
+  if (!audio) return;
+  let t = audio.currentTime;
+  folge.forEach(function (f) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = f[2] || 'sine'; o.frequency.value = f[0];
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + f[1]);
+    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + f[1] + 0.02);
+    t += f[1] + 0.05;
+  });
+}
+const TON_OK = [[880, 0.09], [1320, 0.14]];
+const TON_FEHLER = [[220, 0.25, 'square'], [180, 0.4, 'square']];
+async function bildschirmAn() {
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') { bildschirmAn(); warmhalten(); }
+});
+
+// ---------- Kamera ----------
+$('los').addEventListener('click', async function () {
+  geraet = ($('geraet').value || geraet).trim().slice(0, 30);
+  localStorage.setItem('scanGeraet', geraet);
+  try { audio = new (window.AudioContext || window.webkitAudioContext)(); ton([[1, 0.01]]); } catch (e) {}
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    $('video').srcObject = stream;
+    await $('video').play();
+  } catch (e) {
+    $('startinfo').textContent = 'Kamera nicht verfügbar (' + e.name + '). ' + (START.statisch
+      ? 'Kamera-Freigabe für diese Seite in den Browser-Einstellungen erlauben, Seite neu laden. '
+      : 'In der Google-Ansicht sperrt der Browser die Kamera. Bitte den Scanner-Link der Orga verwenden. ') +
+      'Ticketnummern lassen sich unten trotzdem eintippen.';
+    $('startinfo').style.color = '#ff8a80';
+    $('los').textContent = 'Ohne Kamera weiter';
+    $('los').onclick = function () { $('start').style.display = 'none'; pausiert = false; };
+    return;
+  }
+  if ('BarcodeDetector' in window) {
+    try {
+      const formate = await BarcodeDetector.getSupportedFormats();
+      if (formate.indexOf('qr_code') >= 0) detector = new BarcodeDetector({ formats: ['qr_code'] });
+    } catch (e) { detector = null; }
+  }
+  canvas = document.createElement('canvas');
+  ctx = canvas.getContext('2d', { willReadFrequently: true });
+  $('start').style.display = 'none';
+  bildschirmAn();
+  pausiert = false;
+  $('info').textContent = 'Bereit: QR-Code ins Feld halten (' + geraet + ')';
+  schleife();
+});
+
+async function lies() {
+  const v = $('video');
+  if (v.readyState < 2 || !v.videoWidth) return null;
+  if (detector) {
+    try {
+      const r = await detector.detect(v);
+      return r.length ? r[0].rawValue : null;
+    } catch (e) { detector = null; }
+  }
+  if (!window.jsQR) return null;
+  // Mittleren Ausschnitt (wie der Rahmen) auf höchstens 640 px verkleinern: schnell genug für ältere Handys
+  const seite = Math.min(v.videoWidth, v.videoHeight) * 0.8;
+  const sx = (v.videoWidth - seite) / 2, sy = (v.videoHeight - seite) / 2;
+  const ziel = Math.min(640, Math.round(seite));
+  canvas.width = ziel; canvas.height = ziel;
+  ctx.drawImage(v, sx, sy, seite, seite, 0, 0, ziel, ziel);
+  const bild = ctx.getImageData(0, 0, ziel, ziel);
+  const r = jsQR(bild.data, ziel, ziel, { inversionAttempts: 'dontInvert' });
+  return r ? r.data : null;
+}
+
+async function schleife() {
+  if (!pausiert) {
+    try {
+      const text = await lies();
+      if (text) treffer(text);
+    } catch (e) {}
+  }
+  setTimeout(schleife, detector ? 60 : 90);
+}
+
+function treffer(text) {
+  const jetzt = Date.now();
+  if (text === letzterText && jetzt - letzteZeit < GLEICH_IGNORIEREN_MS) return;
+  letzterText = text; letzteZeit = jetzt;
+  pruefe(text);
+}
+
+// ---------- Prüfen und anzeigen ----------
+function pruefe(eingabe) {
+  pausiert = true;
+  const meine = ++anfrage;
+  const t0 = performance.now();
+  zeige({ pruefen: true });
+  const zuLange = setTimeout(function () {
+    if (meine !== anfrage) return;
+    zeige({ ok: false, titel: 'Keine Antwort', grund: 'Verbindung zu langsam. Bitte erneut scannen.' });
+  }, TIMEOUT_MS);
+  server('scan', [eingabe, modus, geraet, START.schluessel]).then(function (a) {
+    clearTimeout(zuLange);
+    if (meine !== anfrage) return; // inzwischen läuft ein neuer Scan. Kam die Antwort nur spät, wird sie noch gezeigt
+    a.dauer = performance.now() - t0;
+    zeige(a);
+  }).catch(function (e) {
+    clearTimeout(zuLange);
+    if (meine !== anfrage) return;
+    zeige({ ok: false, titel: 'Fehler', grund: String(e && e.message || e) });
+  });
+}
+
+function zeige(a) {
+  const e = $('ergebnis');
+  clearTimeout(ausblenden);
+  e.className = a.pruefen ? 'pruefen' : (a.ok ? 'ok' : 'fehler');
+  $('symbol').textContent = a.pruefen ? '' : (a.ok ? '✓' : '✕');
+  $('titel').textContent = a.pruefen ? 'Prüfe ...' : a.titel;
+  $('name').textContent = a.name || '';
+  $('details').textContent = [a.organisation, a.art].filter(Boolean).join(' · ');
+  const essenZeigen = !a.pruefen && a.essen && (modus === 'Essen' || a.essen !== 'Keine Einschränkung');
+  $('essen').style.display = essenZeigen ? 'inline-block' : 'none';
+  $('essen').textContent = essenZeigen ? 'Essen: ' + a.essen : '';
+  $('grund').textContent = a.grund || '';
+  $('hinweise').style.display = !a.pruefen && a.hinweise ? 'block' : 'none';
+  $('hinweise').textContent = a.hinweise ? 'Hinweis: ' + a.hinweise : '';
+  $('weiter').style.display = a.pruefen ? 'none' : 'block';
+  if (a.ok) $('test').style.display = a.testtag ? 'block' : 'none';
+  if (a.pruefen) return;
+  ton(a.ok ? TON_OK : TON_FEHLER);
+  if (navigator.vibrate) navigator.vibrate(a.ok ? 120 : [300, 120, 300]);
+  if (a.dauer) $('info').textContent = (a.ok ? 'OK' : 'Abgelehnt') + ' in ' + (a.dauer / 1000).toFixed(1).replace('.', ',') +
+    ' s · ' + modus + ' · ' + geraet;
+  ausblenden = setTimeout(weiter, a.ok ? ANZEIGE_OK_MS : ANZEIGE_FEHLER_MS);
+}
+
+function weiter() {
+  clearTimeout(ausblenden);
+  $('ergebnis').className = '';
+  letzteZeit = Date.now(); // dasselbe Ticket, das noch vor der Kamera liegt, nicht sofort erneut senden
+  pausiert = false;
+}
+$('ergebnis').addEventListener('click', function () { if ($('ergebnis').className !== 'pruefen') weiter(); });
+
+function manuell() {
+  const t = $('eingabe').value.trim();
+  if (!t) return;
+  $('eingabe').value = '';
+  $('eingabe').blur();
+  letzterText = ''; // getippt ist immer gewollt
+  pruefe(t);
+}
+$('senden').addEventListener('click', manuell);
+$('eingabe').addEventListener('keydown', function (e) { if (e.key === 'Enter') manuell(); });
+
+warmhalten();
+setInterval(warmhalten, 4 * 60 * 1000);
+</script>
+</body>
+</html>
